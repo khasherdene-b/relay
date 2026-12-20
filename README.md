@@ -9,7 +9,7 @@ message comes back. A naive worker applies it twice: a balance is credited
 twice, an email goes out twice. Relay makes the second delivery harmless,
 and sends the customer a signed receipt that is safe to receive twice.
 
-![Relay console: one job delivered twice and counted once; its receipt sent on attempt 2](docs/images/console.png)
+![Relay console: a $40 wallet top-up delivered twice and credited once; the second delivery is ignored as a copy and the receipt goes out on attempt 2](docs/images/console.png)
 
 Go · Gin · PostgreSQL · Amazon SQS · OpenTelemetry · Prometheus
 
@@ -35,7 +35,7 @@ OK: delivered twice, counted once; receipt sent twice, processed once.
 
 | Open | What you see |
 | --- | --- |
-| <http://localhost:8080> | Console: send jobs, watch deliveries, totals and receipts |
+| <http://localhost:8080> | Console: top up a wallet and follow it through each delivery, the balance and the receipt |
 | <http://localhost:16686> | Jaeger: one trace per job, across the API, the queue and the worker |
 | <http://localhost:3001> | Grafana: throughput, duplicates, backlog, latency |
 | <http://localhost:9091/alerts> | Prometheus alert rules |
