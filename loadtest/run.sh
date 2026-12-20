@@ -8,7 +8,9 @@ DURATION=${DURATION:-30s}
 ACCOUNT="k6_$(date +%s)"
 mkdir -p results
 
-docker run --rm --network relay_default -v "$PWD:/scripts:ro" -v "$PWD/results:/results" \
+# Run as the calling user so k6 can write results/ on Linux bind mounts too.
+docker run --rm --user "$(id -u):$(id -g)" --network relay_default \
+  -v "$PWD:/scripts:ro" -v "$PWD/results:/results" \
   -e RATE="$RATE" -e DURATION="$DURATION" -e ACCOUNT="$ACCOUNT" \
   grafana/k6:2.4.0 run --quiet /scripts/jobs.js
 
