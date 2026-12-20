@@ -1,6 +1,6 @@
 "use client";
 
-import ReceiptPrinter from "@/components/kokonutui/receipt-printer";
+import dynamic from "next/dynamic";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,6 +11,12 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import type { Job } from "../types";
+
+// Loaded when the dialog first opens, not with the page.
+const ReceiptPrinter = dynamic(() => import("@/components/kokonutui/receipt-printer"), {
+  ssr: false,
+  loading: () => <div className="mx-auto h-80 w-full max-w-72 animate-pulse rounded-lg bg-muted" />,
+});
 
 /** The receipt the wallet app received, printed by Kokonut UI's ReceiptPrinter. */
 export function ReceiptDialog({ job }: { job: Job }) {

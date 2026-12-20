@@ -10,10 +10,11 @@
  * the standard tokens below; Relay's own marks use --posted and --carbon.
  */
 @theme inline {
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --font-serif: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
-  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, monospace;
-  --font-heading: var(--font-serif);
+  /* Bricolage Grotesque for headings and money, Geist for the interface. */
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-geist), ui-sans-serif, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
+  --font-heading: var(--font-display);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -37,6 +38,8 @@
   --color-posted-wash: var(--posted-wash);
   --color-carbon: var(--carbon);
   --color-carbon-wash: var(--carbon-wash);
+  --color-wallet: var(--wallet);
+  --color-wallet-foreground: var(--wallet-foreground);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -46,7 +49,7 @@
 }
 
 :root {
-  --background: #f7f8fa;
+  --background: #f6f7f9;
   --foreground: #1a2233;
   --card: #ffffff;
   --card-foreground: #1a2233;
@@ -68,11 +71,13 @@
   --posted-wash: #e3f2ec;
   --carbon: #3346b8;
   --carbon-wash: #eceffb;
-  --radius: 0.625rem;
+  --wallet: #23318f;
+  --wallet-foreground: #f4f6ff;
+  --radius: 0.75rem;
 }
 
 .dark {
-  --background: #131a2b;
+  --background: #10172a;
   --foreground: #e3e8f2;
   --card: #1a2337;
   --card-foreground: #e3e8f2;
@@ -94,6 +99,8 @@
   --posted-wash: #173a35;
   --carbon: #93a3ff;
   --carbon-wash: #222c52;
+  --wallet: #2c3b9e;
+  --wallet-foreground: #f4f6ff;
 }
 
 @layer base {

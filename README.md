@@ -34,7 +34,7 @@ acknowledgement", press **Top up**, and watch it happen:
 
 | While the queue resends | The receipt the wallet app kept |
 | --- | --- |
-| ![Journey after the first delivery: credited, acknowledgement dropped, the queue will resend, receipt retrying](docs/images/journey-waiting.png) | ![Receipt for the top-up, sent 2 times and kept once](docs/images/receipt.png) |
+| ![Journey two seconds after the top-up was accepted: saved with its outbox row, waiting for a worker](docs/images/journey-waiting.png) | ![Receipt for the top-up, sent 2 times and kept once](docs/images/receipt.png) |
 
 ## Try it
 
@@ -275,9 +275,10 @@ ones:
 | `RELAY_WEBHOOK_CONCURRENCY` | `16` | receipts in flight per worker |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | empty | tracing is off without it |
 
-The console reads three variables: `RELAY_API_URL` (where the Go API is),
-`RELAY_API_KEY` (sent as `Bearer`, only from the server) and
-`RELAY_TRACE_URL` (a link template with `{trace_id}`).
+The console reads `RELAY_API_URL` (where the Go API is), `RELAY_API_KEY`
+(sent as `Bearer`, only from the server) and `RELAY_TRACE_URL` (a link
+template with `{trace_id}`). `RELAY_TRACES_URL` and `RELAY_METRICS_URL` add
+Traces and Metrics links to its top bar; leave them empty to hide them.
 
 AWS credentials and region use the standard AWS variables; see
 [`.env.example`](.env.example) for the switch to real SQS. Never put real
