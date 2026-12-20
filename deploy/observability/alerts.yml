@@ -1,0 +1,71 @@
+# Alert rules for Relay. Each says what is wrong and what to do first.
+# Validated in CI with: promtool check rules deploy/observability/alerts.yml
+groups:
+  - name: relay
+    rules:
+      - alert: RelayDeadLetterQueueNotEmpty
+        expr: max(relay_queue_messages{queue="dlq", state="visible"}) > 0
+        for: 1m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $value }} message(s) in the dead-letter queue"
+          description: >-
+            Messages failed 5 deliveries. Inspect with `relayctl dlq peek`,
+            fix the cause, then `relayctl dlq redrive`.
+
+      - alert: RelayOutboxBacklog
+        expr: max(relay_outbox_pending) > 100
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $value }} committed jobs are not reaching the queue"
+          description: The API's outbox publisher is failing or slow. Check relay_outbox_errors_total and SQS permissions.
+
+      - alert: RelayQueueBacklog
+        expr: max(relay_queue_messages{queue="jobs", state="visible"}) > 1000
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: "{{ $value }} jobs waiting in the queue"
+          description: Workers are not keeping up. Scale the worker or raise RELAY_WORKER_CONCURRENCY.
+
+      - alert: RelayApplyErrors
+        expr: sum(rate(relay_deliveries_total{outcome="failed"}[5m])) > 0.1
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: Deliveries are failing to apply
+          description: The worker cannot commit to PostgreSQL. Messages are being retried; check database health.
+
+      - alert: RelaySlowApply
+        expr: histogram_quantile(0.99, sum by (le) (rate(relay_apply_seconds_bucket[5m]))) > 1
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: "p99 apply time is {{ $value | humanizeDuration }}"
+          description: Likely lock contention on a hot account or a slow database.
+
+      - alert: RelayReceiptsFailing
+        expr: sum(increase(relay_webhooks_total{result="failed"}[15m])) > 0
+        labels: { severity: ticket }
+        annotations:
+          summary: Receipt webhooks gave up after all retries
+          description: The customer endpoint is rejecting or not answering. Failed receipts are kept in the webhooks table.
+
+      - alert: RelayAPIErrors
+        expr: |
+          sum(rate(relay_http_requests_total{status=~"5.."}[5m]))
+            / sum(rate(relay_http_requests_total[5m])) > 0.01
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of API requests fail"
+          description: Look up failing requests by request_id and trace_id in the logs.
+
+      - alert: RelayTargetDown
+        expr: up{job=~"relay-.*"} == 0
+        for: 2m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $labels.instance }} ({{ $labels.job }}) is down"
+          description: The ops port stopped answering. Check the container and its /readyz.

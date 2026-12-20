@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Relay console</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%232E6B58'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script type="module" src="/assets/app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <h1>Relay</h1>
+    <p class="lede">The queue may deliver a job more than once. Each job still counts once.</p>
+    <p class="conn" id="conn" role="status">Connecting…</p>
+  </header>
+
+  <main class="layout">
+    <aside class="side">
+      <form id="send" class="send" novalidate>
+        <h2>Send a job</h2>
+        <div id="key-field" hidden>
+          <label for="apikey">API key</label>
+          <input id="apikey" name="apikey" type="password" autocomplete="off" spellcheck="false" aria-describedby="apikey-hint">
+          <p class="hint" id="apikey-hint">Kept in this tab only. Create one with <code>relayctl apikey new</code>.</p>
+        </div>
+        <label for="account">Account</label>
+        <input id="account" name="account" value="acct_demo" autocomplete="off" spellcheck="false"
+               pattern="[a-z0-9_\-]{1,64}" required aria-describedby="account-hint">
+        <p class="hint" id="account-hint">Lowercase letters, digits, - and _.</p>
+
+        <label for="amount">Amount</label>
+        <div class="money">
+          <input id="amount" name="amount" inputmode="decimal" value="12.50" required aria-describedby="amount-hint">
+        </div>
+        <p class="hint" id="amount-hint">Stored as whole cents.</p>
+
+        <label class="check" id="fault-field" hidden>
+          <input type="checkbox" id="lose" name="lose" checked>
+          <span>Lose the first acknowledgement<small>The worker saves the result, then skips the delete, so the queue sends the job again about 5&nbsp;seconds later. The receipt's first response is lost too, so it is sent twice.</small></span>
+        </label>
+
+        <button type="submit" class="primary">Send job</button>
+        <button type="button" id="resend" class="secondary" disabled>Send the same request again</button>
+        <p class="hint">Resending reuses the idempotency key, like a client retrying after a timeout.</p>
+        <p class="feedback" id="feedback" role="status" aria-live="polite"></p>
+      </form>
+
+      <section class="total" aria-labelledby="total-h">
+        <h2 id="total-h">Account total</h2>
+        <p class="total-figure"><span id="total-amount">–</span></p>
+        <p class="hint" id="total-note">Counted from the ledger, never from deliveries.</p>
+      </section>
+    </aside>
+
+    <section class="main" aria-labelledby="flow-h">
+      <h2 id="flow-h" class="visually-hidden">Pipeline</h2>
+      <ol class="flow" id="flow">
+        <li><b data-k="jobs">0</b> saved</li>
+        <li><b data-k="outbox_pending">0</b> waiting to queue</li>
+        <li><b data-k="deliveries">0</b> <span data-plural>deliveries</span></li>
+        <li class="counted"><b data-k="applied">0</b> counted</li>
+        <li class="skipped"><b data-k="duplicates_skipped">0</b> skipped as duplicates</li>
+        <li class="receipts" id="flow-receipts" hidden><b data-k="receipts_delivered">0</b> receipts sent</li>
+      </ol>
+
+      <div class="ledger-head">
+        <h2>Recent jobs</h2>
+        <p class="legend" aria-hidden="true">
+          <span class="stamp applied"></span> counted
+          <span class="stamp duplicate"></span> skipped
+          <span class="stamp waiting"></span> waiting
+        </p>
+      </div>
+      <div class="ledger-wrap">
+        <table class="ledger">
+          <thead>
+            <tr><th scope="col">Job</th><th scope="col">Account</th><th scope="col" class="num">Amount</th><th scope="col">Deliveries</th><th scope="col">Result</th><th scope="col" class="receipt-col">Receipt</th></tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p class="empty" id="empty">No jobs yet. Send one with the lost acknowledgement on and watch its second delivery arrive.</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

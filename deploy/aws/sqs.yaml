@@ -1,0 +1,93 @@
+# CloudFormation for Relay's queues and the least-privilege policies each
+# service needs. Nothing in this repo deploys it:
+#
+#   aws cloudformation deploy --stack-name relay-queues \
+#     --template-file deploy/aws/sqs.yaml --capabilities CAPABILITY_IAM
+#
+# Then set RELAY_QUEUE_URL / RELAY_DLQ_URL from the outputs, attach the
+# policies to the API and worker roles, and unset AWS_ENDPOINT_URL_SQS.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Relay job queue, dead-letter queue and service policies.
+
+Parameters:
+  VisibilityTimeoutSeconds:
+    Type: Number
+    Default: 30
+    Description: Must equal RELAY_VISIBILITY_TIMEOUT. The worker heartbeat extends it for slow jobs.
+  MaxReceiveCount:
+    Type: Number
+    Default: 5
+    Description: Deliveries before a message moves to the dead-letter queue.
+
+Resources:
+  DeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: relay-jobs-dlq
+      MessageRetentionPeriod: 1209600 # 14 days, the SQS maximum
+      SqsManagedSseEnabled: true
+
+  JobsQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: relay-jobs
+      VisibilityTimeout: !Ref VisibilityTimeoutSeconds
+      ReceiveMessageWaitTimeSeconds: 10
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt DeadLetterQueue.Arn
+        maxReceiveCount: !Ref MaxReceiveCount
+
+  # The API only publishes.
+  ApiPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Relay API - publish jobs.
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: [sqs:SendMessage]
+            Resource: !GetAtt JobsQueue.Arn
+
+  # The worker consumes, extends visibility and reads queue depth for metrics.
+  WorkerPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Relay worker - consume jobs and watch the DLQ.
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: [sqs:ReceiveMessage, sqs:DeleteMessage, sqs:ChangeMessageVisibility, sqs:GetQueueAttributes]
+            Resource: !GetAtt JobsQueue.Arn
+          - Effect: Allow
+            Action: [sqs:GetQueueAttributes]
+            Resource: !GetAtt DeadLetterQueue.Arn
+
+  # relayctl dlq peek/redrive, for operators.
+  OperatorPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Relay operators - inspect and redrive the DLQ.
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: [sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes]
+            Resource: !GetAtt DeadLetterQueue.Arn
+          - Effect: Allow
+            Action: [sqs:SendMessage]
+            Resource: !GetAtt JobsQueue.Arn
+
+Outputs:
+  JobsQueueUrl:
+    Value: !Ref JobsQueue
+  DeadLetterQueueUrl:
+    Value: !Ref DeadLetterQueue
+  ApiPolicyArn:
+    Value: !Ref ApiPolicy
+  WorkerPolicyArn:
+    Value: !Ref WorkerPolicy
+  OperatorPolicyArn:
+    Value: !Ref OperatorPolicy

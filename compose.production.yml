@@ -1,0 +1,22 @@
+# Production-mode settings on the local stack, to check them before a deploy:
+#
+#   docker compose -f docker-compose.yml -f compose.production.yml --profile app up -d
+#
+# RELAY_ENV=production refuses fault injection and requires API keys.
+# Create a key with `go run ./cmd/relayctl apikey new` and put its digest in
+# .env as RELAY_API_KEY_HASHES. (The receipt URL stays http here only because
+# the receiver is local; production config requires https, so it is unset.)
+services:
+  api:
+    environment:
+      RELAY_ENV: production
+      RELAY_CONSOLE: "false"
+      RELAY_ALLOW_FAULT_INJECTION: "false"
+      RELAY_API_KEY_HASHES: ${RELAY_API_KEY_HASHES:?set RELAY_API_KEY_HASHES in .env}
+      RELAY_WEBHOOK_URL: ""
+  worker:
+    environment:
+      RELAY_ENV: production
+      RELAY_ALLOW_FAULT_INJECTION: "false"
+      RELAY_API_KEY_HASHES: ${RELAY_API_KEY_HASHES:?set RELAY_API_KEY_HASHES in .env}
+      RELAY_WEBHOOK_URL: ""

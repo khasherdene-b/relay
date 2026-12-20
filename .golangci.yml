@@ -1,0 +1,49 @@
+version: "2"
+
+run:
+  timeout: 3m
+
+linters:
+  default: standard # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - bodyclose
+    - contextcheck
+    - errorlint
+    - gocritic
+    - gosec
+    - misspell
+    - nilerr
+    - noctx
+    - revive
+    - rowserrcheck
+    - sqlclosecheck
+    - unconvert
+    - usestdlibvars
+    - wrapcheck
+  settings:
+    wrapcheck:
+      # Errors from these are already wrapped with context or are sentinels.
+      ignore-package-globs:
+        - github.com/khasherdene-b/relay/internal/*
+        - github.com/jackc/pgx/v5*
+    revive:
+      rules:
+        - name: exported
+          disabled: true # internal packages; doc comments where they help
+    gosec:
+      excludes:
+        - G104 # covered by errcheck
+  exclusions:
+    generated: strict
+    presets: [std-error-handling]
+    rules:
+      - path: _test\.go
+        linters: [gosec, wrapcheck, noctx, bodyclose, contextcheck]
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes: [github.com/khasherdene-b/relay]
