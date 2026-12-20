@@ -1,0 +1,120 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "../styles/shadcn.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * "Carbon copy": money that moved is ledger green; a duplicate delivery is a
+ * carbon copy, drawn dashed and offset in carbon blue. shadcn components read
+ * the standard tokens below; Relay's own marks use --posted and --carbon.
+ */
+@theme inline {
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-serif: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, monospace;
+  --font-heading: var(--font-serif);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-posted: var(--posted);
+  --color-posted-wash: var(--posted-wash);
+  --color-carbon: var(--carbon);
+  --color-carbon-wash: var(--carbon-wash);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+}
+
+:root {
+  --background: #f7f8fa;
+  --foreground: #1a2233;
+  --card: #ffffff;
+  --card-foreground: #1a2233;
+  --popover: #ffffff;
+  --popover-foreground: #1a2233;
+  --primary: #3346b8;
+  --primary-foreground: #ffffff;
+  --secondary: #eef0f4;
+  --secondary-foreground: #1a2233;
+  --muted: #eef0f4;
+  --muted-foreground: #5b6578;
+  --accent: #eceffb;
+  --accent-foreground: #1a2233;
+  --destructive: #b3402a;
+  --border: #dde1e8;
+  --input: #d3d8e1;
+  --ring: #3346b8;
+  --posted: #0e7a5f;
+  --posted-wash: #e3f2ec;
+  --carbon: #3346b8;
+  --carbon-wash: #eceffb;
+  --radius: 0.625rem;
+}
+
+.dark {
+  --background: #131a2b;
+  --foreground: #e3e8f2;
+  --card: #1a2337;
+  --card-foreground: #e3e8f2;
+  --popover: #1a2337;
+  --popover-foreground: #e3e8f2;
+  --primary: #93a3ff;
+  --primary-foreground: #10172a;
+  --secondary: #222c42;
+  --secondary-foreground: #e3e8f2;
+  --muted: #222c42;
+  --muted-foreground: #9ba6bb;
+  --accent: #222c52;
+  --accent-foreground: #e3e8f2;
+  --destructive: #f0927c;
+  --border: #2b3650;
+  --input: #34405c;
+  --ring: #93a3ff;
+  --posted: #4fc49b;
+  --posted-wash: #173a35;
+  --carbon: #93a3ff;
+  --carbon-wash: #222c52;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

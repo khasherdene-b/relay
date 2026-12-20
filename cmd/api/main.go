@@ -1,4 +1,4 @@
-// Command api serves the public HTTP API (and the console, when enabled)
+// Command api serves the public HTTP API
 // and runs the outbox publisher that moves committed jobs onto the queue.
 package main
 
@@ -51,9 +51,7 @@ func run(ctx context.Context, app bootstrap.App) error {
 		APIKeyHashes:        cfg.HTTP.APIKeyHashes,
 		RateLimit:           cfg.HTTP.RateLimit,
 		RateBurst:           cfg.HTTP.RateBurst,
-		Console:             cfg.HTTP.Console,
 		AllowFaultInjection: cfg.HTTP.AllowFaultInjection,
-		TraceURL:            cfg.HTTP.TraceURL,
 	})
 	if len(cfg.HTTP.APIKeyHashes) == 0 {
 		app.Log.Warn("no API keys configured: /v1 is open (development only)")

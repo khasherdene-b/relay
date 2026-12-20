@@ -105,3 +105,12 @@ func (h *handlers) stats(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, s)
 }
+
+// serverConfig tells a UI which optional controls this server accepts.
+type serverConfig struct {
+	FaultInjection bool `json:"fault_injection"`
+}
+
+func (h *handlers) config(c *gin.Context) {
+	c.JSON(http.StatusOK, serverConfig{FaultInjection: h.allowFaults})
+}

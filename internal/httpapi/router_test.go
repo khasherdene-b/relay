@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -142,25 +143,20 @@ func TestRateLimitAnswers429WithRetryAfter(t *testing.T) {
 	}
 }
 
-func TestConsoleIsOffByDefault(t *testing.T) {
-	if rec := do(newAPI(nil), "GET", "/", ""); rec.Code != http.StatusNotFound {
-		t.Fatalf("console without RELAY_CONSOLE: %d, want 404", rec.Code)
+func TestConfigReportsFaultInjection(t *testing.T) {
+	for _, allow := range []bool{false, true} {
+		h := newAPI(func(o *httpapi.Options) { o.AllowFaultInjection = allow })
+		rec := do(h, "GET", "/v1/config", "")
+		want := fmt.Sprintf(`{"fault_injection":%t}`, allow)
+		if rec.Code != http.StatusOK || rec.Body.String() != want {
+			t.Fatalf("allow=%t: %d %s, want %s", allow, rec.Code, rec.Body, want)
+		}
 	}
 }
 
-func TestConsoleWhenEnabled(t *testing.T) {
-	h := newAPI(func(o *httpapi.Options) { o.Console, o.TraceURL = true, "http://traces/{trace_id}" })
-	for _, path := range []string{"/", "/assets/app.js", "/assets/style.css"} {
-		if rec := do(h, "GET", path, ""); rec.Code != http.StatusOK {
-			t.Errorf("%s: %d", path, rec.Code)
-		}
-	}
-	if rec := do(h, "HEAD", "/", ""); rec.Code != http.StatusOK || rec.Header().Get("Content-Security-Policy") == "" {
-		t.Fatalf("HEAD /: %d", rec.Code)
-	}
-	cfg := do(h, "GET", "/console/config", "")
-	if !strings.Contains(cfg.Body.String(), `"trace_url":"http://traces/{trace_id}"`) {
-		t.Fatalf("console config: %s", cfg.Body)
+func TestRootIsNotServed(t *testing.T) {
+	if rec := do(newAPI(nil), "GET", "/", ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("GET /: %d, want 404 (the console lives in web/)", rec.Code)
 	}
 }
 

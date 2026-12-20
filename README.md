@@ -1,25 +1,48 @@
 # Relay
 
-A job-processing service that counts each job **exactly once**, even though
-its queue delivers some jobs **more than once**.
+Wallet top-ups that are credited **exactly once**, even though the queue
+behind them delivers some messages **more than once**.
 
-Amazon SQS guarantees at-least-once delivery. A worker can save its result
+Amazon SQS guarantees at-least-once delivery. A worker can credit a wallet
 and then lose its connection before acknowledging the message, so the
-message comes back. A naive worker applies it twice: a balance is credited
-twice, an email goes out twice. Relay makes the second delivery harmless,
-and sends the customer a signed receipt that is safe to receive twice.
+message comes back. A naive worker credits the wallet twice. Relay makes the
+second delivery harmless, and sends the wallet app a signed receipt that is
+safe to receive twice.
 
 ![Relay console: a $40 wallet top-up delivered twice and credited once; the second delivery is ignored as a copy and the receipt goes out on attempt 2](docs/images/console.png)
 
-Go · Gin · PostgreSQL · Amazon SQS · OpenTelemetry · Prometheus
+**Backend:** Go · Gin · PostgreSQL · Amazon SQS · OpenTelemetry · Prometheus
+**Console:** Next.js · TypeScript · Tailwind CSS · shadcn/ui
+
+## The use case
+
+A customer tops up their wallet with $40 in a phone app. Behind the button:
+
+1. **The app sends `POST /v1/jobs`** with an `Idempotency-Key`. If the
+   network drops and the app retries, the retry returns the same top-up and
+   nothing new is queued.
+2. **A worker credits the wallet**, then its acknowledgement to the queue is
+   lost. About 5 seconds later the queue delivers the same top-up again.
+3. **The second delivery is ignored.** The top-up's ID is already in the
+   ledger, so the balance does not move.
+4. **Relay sends the wallet app a signed receipt.** The first response is
+   lost too, so Relay sends it again; the app checks the signature and keeps
+   one.
+
+The console shows that journey live. Tick "Drop the worker's first
+acknowledgement", press **Top up**, and watch it happen:
+
+| While the queue resends | The receipt the wallet app kept |
+| --- | --- |
+| ![Journey after the first delivery: credited, acknowledgement dropped, the queue will resend, receipt retrying](docs/images/journey-waiting.png) | ![Receipt for the top-up, sent 2 times and kept once](docs/images/receipt.png) |
 
 ## Try it
 
-Needs Docker, Go 1.27, `jq` and `uuidgen`.
+Needs Docker, plus Go 1.27, `jq` and `uuidgen` for the demo script.
 
 ```bash
 make stack   # builds and starts everything below (first run pulls images)
-make demo    # one job through every failure Relay handles
+make demo    # one top-up through every failure Relay handles, from the command line
 ```
 
 ```
@@ -35,7 +58,8 @@ OK: delivered twice, counted once; receipt sent twice, processed once.
 
 | Open | What you see |
 | --- | --- |
-| <http://localhost:8080> | Console: top up a wallet and follow it through each delivery, the balance and the receipt |
+| <http://localhost:3002> | Console: top up a wallet and follow it through each delivery, the balance and the receipt |
+| <http://localhost:8080/v1/stats> | The Go API (JSON only) |
 | <http://localhost:16686> | Jaeger: one trace per job, across the API, the queue and the worker |
 | <http://localhost:3001> | Grafana: throughput, duplicates, backlog, latency |
 | <http://localhost:9091/alerts> | Prometheus alert rules |
@@ -46,7 +70,9 @@ OK: delivered twice, counted once; receipt sent twice, processed once.
 
 ```mermaid
 flowchart LR
-    C[Client] -->|"POST /v1/jobs<br/>Idempotency-Key"| API
+    U[Browser] --> WEB["relay-web<br/>(Next.js server)"]
+    WEB -->|"POST /v1/jobs<br/>Idempotency-Key"| API
+    C[Wallet app] -->|"POST /v1/jobs"| API
     subgraph API[relay-api]
         H[Gin handler] -->|"one transaction:<br/>job + outbox row"| PG[(PostgreSQL)]
         P[Outbox publisher] -->|"FOR UPDATE<br/>SKIP LOCKED"| PG
@@ -59,7 +85,7 @@ flowchart LR
         D[Receipt dispatcher]
     end
     A --> PG
-    D -->|"signed, Idempotency-Key,<br/>retries with backoff"| R[Customer endpoint]
+    D -->|"signed, Idempotency-Key,<br/>retries with backoff"| R[Wallet app endpoint]
 ```
 
 Every failure along that path, and what happens:
@@ -76,7 +102,7 @@ Every failure along that path, and what happens:
 | The customer processes a receipt but the response is lost | The receipt is retried with the same `Idempotency-Key`, and the receiver ignores keys it has seen. ([ADR 3](docs/adr/0003-signed-receipts.md)) |
 | Someone forges or replays a receipt | Receivers verify `Relay-Signature`: an HMAC over a timestamp and the body. |
 
-The "Lose the first acknowledgement" option (`simulate_lost_ack`) triggers
+The "Drop the worker's first acknowledgement" option (`simulate_lost_ack`) triggers
 both lost-ack cases on demand. It is refused unless
 `RELAY_ALLOW_FAULT_INJECTION=true`, and production config refuses that.
 
@@ -109,7 +135,7 @@ docker compose -f docker-compose.yml -f compose.production.yml --profile app up 
 | --- | --- |
 | Auth | `Authorization: Bearer <key>` on `/v1`. Only SHA-256 digests are configured, compared in constant time. |
 | Abuse | Token bucket per API key (or IP without auth): `429` with `Retry-After`. |
-| Exposure | The console is off unless `RELAY_CONSOLE=true`. Health and metrics are on the separate ops port (`:9090`), never on the public one. |
+| Exposure | The Go API serves only `/v1`. Health and metrics are on the separate ops port (`:9090`), never on the public one. The console is a separate app that holds the API key on its server; it has no login of its own, so it belongs behind SSO or a VPN ([ADR 7](docs/adr/0007-nextjs-console.md)). |
 | Schema | `relayctl migrate up` runs once before a deploy (Compose runs it as a one-shot `migrate` service). Services never migrate on startup. |
 | Health | `/livez` and `/readyz` on the ops port. Each binary has a `-healthcheck` flag, so the distroless image needs no shell. |
 | Shutdown | `SIGTERM` stops intake; in-flight deliveries finish and acknowledge within a grace period. |
@@ -130,11 +156,12 @@ relayctl dlq redrive -max 100         # send it back after fixing the cause
 
 | Method | Path | |
 | --- | --- | --- |
-| `POST` | `/v1/jobs` | `{"account": "acct_demo", "amount_cents": 1250}`. Optional `Idempotency-Key` (UUID). `202` with `Location`, `200` for a retry. |
+| `POST` | `/v1/jobs` | `{"account": "wallet_aurora", "amount_cents": 1250}`. Optional `Idempotency-Key` (UUID). `202` with `Location`, `200` for a retry. |
 | `GET` | `/v1/jobs?limit=25` | Newest jobs with delivery logs and receipt state |
 | `GET` | `/v1/jobs/{id}` | One job |
 | `GET` | `/v1/accounts/{account}/total` | The protected effect |
 | `GET` | `/v1/stats` | Counters |
+| `GET` | `/v1/config` | What this server allows, for UIs: `{"fault_injection": false}` |
 
 Errors are [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem bodies
 with a `request_id`. Receipts are `POST`ed as
@@ -160,8 +187,7 @@ internal/
   webhooks/       receipt signing and the dispatcher
   receiver/       verifying, deduplicating receiver (reference code)
   housekeeping/   retention and backlog gauges
-  httpapi/        Gin router, handlers, auth, rate limit, console
-  web/static/     the console: plain HTML, CSS and JS modules, embedded
+  httpapi/        Gin router, handlers, auth, rate limit
   platform/
     config/       typed env config, grouped, validated at startup
     database/     pool, goose migrations, queries/*.sql, sqlc output (dbgen)
@@ -175,6 +201,27 @@ deploy/
   observability/  Prometheus config, alert rules, Grafana dashboard
 docs/adr/         why it is built this way
 loadtest/         k6 script + ledger verification
+web/              the console (Next.js), see below
+```
+
+The console follows the same idea: framework files in `app/`, one feature
+slice, and plumbing outside it.
+
+```
+web/src/
+  app/
+    page.tsx              first frame rendered on the server with live data
+    api/snapshot/         one polling endpoint: stats + recent top-ups + balance
+    api/health/           container healthcheck
+  features/console/
+    actions.ts            Server Action: validate, then POST /v1/jobs
+    lib/journey.ts        which steps a top-up went through (pure, unit tested)
+    lib/money.ts          whole cents, never floats (unit tested)
+    hooks/use-snapshot.ts polling while the tab is visible
+    components/           journey, form, balance, totals, table, receipt dialog
+  lib/relay-api.ts        server-only client for the Go API; the key stays here
+  components/ui/          shadcn/ui (generated, not edited)
+  components/kokonutui/   Kokonut UI receipt printer (vendored)
 ```
 
 Start reading at [`internal/jobs/apply.go`](internal/jobs/apply.go): the
@@ -186,11 +233,12 @@ whole guarantee is that one function and the
 | | |
 | --- | --- |
 | Tests | 76, all against real PostgreSQL (a fresh database per test) and real ElasticMQ, race detector on. They include 16 concurrent deliveries of one job, a lost ack end to end, duplicate publishes, trace continuation across the queue, the heartbeat, migrations rolled down and up, signature tampering and replay, auth, rate limits and production config rules. |
-| Coverage | 77.4% of hand-written code (`make cover`; generated sqlc code excluded) |
+| Coverage | 77.1% of hand-written Go code (`make cover`; generated sqlc code excluded) |
+| Console | 22 unit tests (Vitest) for the journey logic and money parsing; Biome lint and `tsc` with no errors; production build in CI |
 | Lint | golangci-lint v2 with gosec, errorlint, wrapcheck, contextcheck, sqlclosecheck and others: 0 issues |
 | Dependencies | `govulncheck`: no known vulnerabilities |
 | Tools | sqlc and govulncheck pinned in `go.mod` with the `tool` directive |
-| CI | lint, sqlc drift, govulncheck, promtool, race tests, then the full stack with `make demo` and a load test ([`ci.yml`](.github/workflows/ci.yml)) |
+| CI | lint, sqlc drift, govulncheck, promtool, race tests, the console's lint, types, tests and build, then the full stack with `make demo`, a console check and a load test ([`ci.yml`](.github/workflows/ci.yml)) |
 
 ### Load test
 
@@ -226,6 +274,10 @@ ones:
 | `RELAY_WEBHOOK_URL` / `RELAY_WEBHOOK_SECRET` | empty | receipts are off without a URL |
 | `RELAY_WEBHOOK_CONCURRENCY` | `16` | receipts in flight per worker |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | empty | tracing is off without it |
+
+The console reads three variables: `RELAY_API_URL` (where the Go API is),
+`RELAY_API_KEY` (sent as `Bearer`, only from the server) and
+`RELAY_TRACE_URL` (a link template with `{trace_id}`).
 
 AWS credentials and region use the standard AWS variables; see
 [`.env.example`](.env.example) for the switch to real SQS. Never put real

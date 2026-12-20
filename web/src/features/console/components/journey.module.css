@@ -1,0 +1,162 @@
+/* The top-up journey. Shape says where a step happened: circles are inside
+   Relay's database, the rounded square is the receipt sent to another system.
+   A copy is the credited mark redrawn dashed and offset, like carbon paper. */
+.panel {
+  container: journey / inline-size;
+}
+
+.rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(7.5rem, 1fr);
+  gap: 0 0.75rem;
+}
+
+.stop {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 0.15rem;
+  padding-top: 2.6rem;
+}
+
+.stop::before {
+  content: "";
+  position: absolute;
+  top: 0.85rem;
+  left: 2.35rem;
+  right: -0.4rem;
+  border-top: 2px solid var(--border);
+}
+.stop:last-child::before {
+  display: none;
+}
+.stop[data-next="applied"]::before,
+.stop[data-next="receipt"]::before {
+  border-top-color: var(--posted);
+}
+.stop[data-next="duplicate"]::before {
+  border-top: 2px dashed var(--carbon);
+}
+.stop[data-next="waiting"]::before {
+  border-top: 2px dashed var(--border);
+}
+
+.mark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  animation: land 420ms cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+.accepted .mark {
+  background: var(--card);
+  border: 2px solid var(--foreground);
+}
+.applied .mark {
+  background: var(--posted);
+}
+.duplicate .mark {
+  background: color-mix(in srgb, var(--posted) 22%, var(--card));
+}
+.duplicate .mark::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  translate: 0.3rem 0.22rem;
+  border: 2px dashed var(--carbon);
+  border-radius: 50%;
+  animation: copy 520ms 120ms cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards;
+}
+.applied .mark::after,
+.receipt[data-receipt="delivered"] .mark::after {
+  content: "";
+  position: absolute;
+  left: 0.55rem;
+  top: 0.36rem;
+  width: 0.45rem;
+  height: 0.8rem;
+  border: solid var(--card);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+.waiting .mark {
+  border: 2px dashed var(--muted-foreground);
+  animation: spin 4s linear infinite;
+}
+.receipt .mark {
+  border-radius: 6px;
+  border: 2px solid var(--posted);
+  background: var(--posted-wash);
+}
+.receipt[data-receipt="delivered"] .mark::after {
+  left: 0.5rem;
+  top: 0.28rem;
+  border-color: var(--posted);
+}
+.receipt[data-receipt="pending"] .mark {
+  border-style: dashed;
+  border-color: var(--muted-foreground);
+  background: none;
+}
+.receipt[data-receipt="failed"] .mark {
+  border-color: var(--destructive);
+  background: none;
+}
+
+.duplicate .detail {
+  color: var(--carbon);
+}
+
+@keyframes land {
+  from {
+    scale: 0.2;
+    opacity: 0;
+  }
+}
+@keyframes copy {
+  from {
+    translate: 0 0;
+    opacity: 0;
+  }
+}
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* Narrow panel: the rail turns vertical. */
+@container journey (max-width: 34rem) {
+  .rail {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    gap: 1.1rem;
+  }
+  .stop {
+    padding: 0 0 0 2.75rem;
+    min-height: 1.75rem;
+  }
+  .stop::before {
+    top: 2.1rem;
+    bottom: -1rem;
+    left: 0.82rem;
+    right: auto;
+    border-top: 0;
+    border-left: 2px solid var(--border);
+  }
+  .stop[data-next="applied"]::before,
+  .stop[data-next="receipt"]::before {
+    border-left-color: var(--posted);
+  }
+  .stop[data-next="duplicate"]::before {
+    border-top: 0;
+    border-left: 2px dashed var(--carbon);
+  }
+  .stop[data-next="waiting"]::before {
+    border-top: 0;
+    border-left: 2px dashed var(--border);
+  }
+}

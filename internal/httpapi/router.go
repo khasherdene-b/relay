@@ -5,9 +5,11 @@
 //	GET  /v1/jobs/:id                 one job
 //	GET  /v1/accounts/:account/total  the protected effect
 //	GET  /v1/stats                    counters
+//	GET  /v1/config                   what this server allows (for UIs)
 //
 // /v1 routes require an API key when keys are configured, and are rate
-// limited per client. The console (/) is served only when enabled.
+// limited per client. The web console (web/) is a separate Next.js app that
+// calls these routes from its server.
 // Health and metrics live on the separate ops port (see opsserver).
 package httpapi
 
@@ -38,9 +40,7 @@ type Options struct {
 	APIKeyHashes        []string // empty: no auth (development only)
 	RateLimit           float64  // requests per second per client
 	RateBurst           int
-	Console             bool
 	AllowFaultInjection bool
-	TraceURL            string // console trace link, {trace_id} replaced
 }
 
 func New(o Options) *gin.Engine {
@@ -49,13 +49,6 @@ func New(o Options) *gin.Engine {
 	_ = r.SetTrustedProxies(nil) // never trust X-Forwarded-For from clients
 	r.Use(otelgin.Middleware("relay-api"), gin.Recovery(), requestid.New(), observe(o.Log))
 
-	if o.Console {
-		mountConsole(r, consoleConfig{
-			FaultInjection: o.AllowFaultInjection, TraceURL: o.TraceURL,
-			AuthRequired: len(o.APIKeyHashes) > 0,
-		})
-	}
-
 	h := &handlers{store: o.Store, allowFaults: o.AllowFaultInjection}
 	v1 := r.Group("/v1", authenticate(newKeySet(o.APIKeyHashes)), rateLimit(o.RateLimit, o.RateBurst))
 	v1.POST("/jobs", h.create)
@@ -63,6 +56,7 @@ func New(o Options) *gin.Engine {
 	v1.GET("/jobs/:id", h.get)
 	v1.GET("/accounts/:account/total", h.total)
 	v1.GET("/stats", h.stats)
+	v1.GET("/config", h.config)
 
 	r.NoRoute(func(c *gin.Context) { problem(c, 404, "no such route") })
 	return r

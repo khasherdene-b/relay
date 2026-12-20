@@ -41,11 +41,8 @@ type HTTP struct {
 	APIKeyHashes []string `env:"RELAY_API_KEY_HASHES" envSeparator:","`
 	RateLimit    float64  `env:"RELAY_RATE_LIMIT"     envDefault:"50"`  // requests/second per client
 	RateBurst    int      `env:"RELAY_RATE_BURST"     envDefault:"100"` // bucket size per client
-	Console      bool     `env:"RELAY_CONSOLE"`
 	// AllowFaultInjection lets clients set simulate_lost_ack. Demo only.
 	AllowFaultInjection bool `env:"RELAY_ALLOW_FAULT_INJECTION"`
-	// TraceURL links console rows to a trace UI; {trace_id} is replaced.
-	TraceURL string `env:"RELAY_TRACE_URL"`
 }
 
 type Outbox struct {

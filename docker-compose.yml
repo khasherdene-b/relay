@@ -64,8 +64,6 @@ services:
     command: ["/relay-api"]
     environment:
       <<: *relay-env
-      RELAY_CONSOLE: "true"
-      RELAY_TRACE_URL: http://localhost:16686/trace/{trace_id}
       # The demo and load test share one client IP, so allow more than the
       # production default (50/s per client).
       RELAY_RATE_LIMIT: "2000"
@@ -81,6 +79,23 @@ services:
     depends_on:
       <<: *relay-deps
       receiver: { condition: service_started }
+
+  # Web console (Next.js, web/). It calls the API from its own server, so the
+  # API key never reaches the browser.
+  web:
+    profiles: [app]
+    build: ./web
+    environment:
+      RELAY_API_URL: http://api:8080
+      RELAY_API_KEY: ${RELAY_API_KEY:-}
+      RELAY_TRACE_URL: http://localhost:16686/trace/{trace_id}
+    ports: ["127.0.0.1:3002:3000"]
+    healthcheck:
+      test: ["CMD", "/nodejs/bin/node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      retries: 10
+    depends_on:
+      api: { condition: service_healthy }
 
   # Example customer endpoint for receipts (see internal/receiver).
   receiver:

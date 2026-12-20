@@ -31,7 +31,7 @@ func TestDefaults(t *testing.T) {
 	}
 	if c.Env != "development" || c.HTTP.Addr != ":8080" || c.HTTP.OpsAddr != ":9090" ||
 		c.Worker.Concurrency != 4 || c.Queue.VisibilityTimeout != 30*time.Second ||
-		c.HTTP.Console || c.HTTP.AllowFaultInjection || c.ReceiptsEnabled() {
+		c.HTTP.AllowFaultInjection || c.ReceiptsEnabled() {
 		t.Fatalf("defaults = %+v", c)
 	}
 	if err := c.RequireQueue(); err != nil {

@@ -10,10 +10,12 @@ services:
   api:
     environment:
       RELAY_ENV: production
-      RELAY_CONSOLE: "false"
       RELAY_ALLOW_FAULT_INJECTION: "false"
       RELAY_API_KEY_HASHES: ${RELAY_API_KEY_HASHES:?set RELAY_API_KEY_HASHES in .env}
       RELAY_WEBHOOK_URL: ""
+  web:
+    environment:
+      RELAY_API_KEY: ${RELAY_API_KEY:?set RELAY_API_KEY in .env (the key whose digest is in RELAY_API_KEY_HASHES)}
   worker:
     environment:
       RELAY_ENV: production
